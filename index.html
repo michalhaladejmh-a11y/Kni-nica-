@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#211812">
+<link rel="manifest" href="manifest.json">
+<title>Moja knižnica</title>
+<style>
+:root{color-scheme:dark;--bg:#211812;--panel:#302219;--gold:#d8b77d;--cream:#f4e7d0;--muted:#bca98e}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#493322,#211812 60%);color:var(--cream);font-family:Georgia,serif;min-height:100vh}
+header{padding:34px 18px 26px;text-align:center;background:linear-gradient(#130e0bcc,#211812dd),url('https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1600&q=85') center/cover;border-bottom:3px solid #80603d}
+h1{margin:0;color:#f5dba9;font-size:clamp(2rem,6vw,3.2rem);letter-spacing:.04em;text-shadow:0 2px 8px #000}header p{margin:8px 0 0;color:#e0cba9}
+main{max-width:1100px;margin:auto;padding:20px 14px 60px}.toolbar,.panel{background:#302219eF;border:1px solid #765638;border-radius:14px;padding:14px;margin-bottom:16px;box-shadow:0 8px 22px #0005}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{flex:1}button,input,select{font:inherit;border-radius:8px;border:1px solid #8a6a47;padding:10px;background:#211812;color:var(--cream);min-width:0}button{cursor:pointer;background:#715034;color:#fff4df;font-weight:bold}button:hover{filter:brightness(1.15)}button.secondary{background:#403025}input{width:100%}.shelves{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.shelves button.active{background:#b18a52;color:#211812}.shelf{background:linear-gradient(90deg,#24170f,#52331e 15%,#352114 85%,#1d130d);padding:16px 12px 0;border-radius:9px;box-shadow:inset 0 0 18px #0008;margin:12px 0 20px}.books{display:flex;align-items:end;gap:7px;flex-wrap:wrap;min-height:150px}.book{width:clamp(72px,12vw,105px);height:145px;border:1px solid #c49a68;border-radius:3px 6px 2px 2px;box-shadow:inset 5px 0 7px #0005,3px 3px 5px #0008;display:flex;flex-direction:column;justify-content:space-between;padding:8px 6px;cursor:pointer;text-align:center;overflow:hidden}.book strong{font-size:.83rem;line-height:1.15;overflow-wrap:anywhere}.book small{font-size:.7rem}.wood{height:16px;margin:0 -12px;background:linear-gradient(#bd8b55,#684326 40%,#3b2415);border-radius:2px;box-shadow:0 7px 8px #0008}.empty{color:var(--muted);padding:22px;text-align:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.cover{width:120px;max-height:180px;object-fit:cover;border:1px solid #a98960;border-radius:4px;box-shadow:0 6px 15px #0008}.detail{display:flex;gap:16px;align-items:start;flex-wrap:wrap}.detail .info{flex:1;min-width:180px}.muted{color:var(--muted);font-size:.9rem}.hidden{display:none!important}.section-title{color:#e5c58e;margin:4px 0 12px}footer{text-align:center;color:#927f67;font-size:.8rem;margin-top:24px}
+@media(max-width:520px){header{padding:26px 12px}.toolbar,.panel{padding:12px}.book{height:125px;width:72px}.books{gap:5px}}
+</style>
+</head>
+<body>
+<header><h1>Moja knižnica</h1><p>Moje príbehy, moje police, moje spomienky.</p></header>
+<main>
+<section class="toolbar">
+ <div class="row"><strong id="count">0 kníh</strong><label class="muted">Zobrazenie
+ <select id="sort"><option value="title">Abecedne</option><option value="year">Podľa roku prečítania</option></select></label></div>
+ <div class="shelves" id="shelves"></div>
+ <div class="row"><input id="shelfName" placeholder="Názov novej police (napr. Tolkien)"><button id="addShelf">+ Vytvoriť policu</button></div>
+</section>
+<section class="panel">
+ <h2 class="section-title">Pridať knihu</h2>
+ <form id="bookForm">
+  <div class="grid">
+   <label>Názov knihy<input id="title" required placeholder="Napr. Hobit"></label>
+   <label>Autor<input id="author" required placeholder="J. R. R. Tolkien"></label>
+   <label>Rok prečítania<input id="year" type="number" min="0" max="2100" required value="2026"></label>
+   <label>ISBN (nepovinné)<input id="isbn" placeholder="ISBN pre automatickú obálku"></label>
+   <label>Vlastná polica<select id="bookShelf"></select></label>
+  </div>
+  <p class="muted">Ak zadáš ISBN, aplikácia sa pokúsi nájsť obálku a údaje o knihe.</p>
+  <button type="submit">Pridať do knižnice</button>
+ </form>
+</section>
+<section class="panel">
+ <h2 class="section-title" id="viewTitle">Moje knihy</h2>
+ <div id="library"></div>
+</section>
+<section class="panel hidden" id="detailPanel">
+ <div class="row" style="justify-content:space-between"><h2 class="section-title">Detail knihy</h2><button class="secondary" id="closeDetail">Zavrieť</button></div>
+ <div id="detail"></div>
+</section>
+<footer>Údaje sa ukladajú v tomto zariadení. Na synchronizáciu medzi PC a telefónom bude potrebné doplniť online úložisko.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const colors=['#704039','#365448','#8a673d','#394967','#70517a','#7a5635','#4d5b55'];
+let state=JSON.parse(localStorage.getItem('mojaKniznica')||'null')||{books:[],shelves:['Obľúbené','Fantasy','História'],active:'Všetky knihy',sort:'title'};
+function save(){localStorage.setItem('mojaKniznica',JSON.stringify(state));render()}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+ $('count').textContent=`${state.books.length} ${state.books.length===1?'kniha':'kníh'}`;
+ $('sort').value=state.sort;
+ $('shelves').innerHTML=['Všetky knihy',...state.shelves].map(s=>`<button class="${state.active===s?'active':'secondary'}" data-shelf="${esc(s)}">${esc(s)}</button>`).join('');
+ $('shelves').querySelectorAll('button').forEach(b=>b.onclick=()=>{state.active=b.dataset.shelf;render()});
+ $('bookShelf').innerHTML=state.shelves.map(s=>`<option>${esc(s)}</option>`).join('');
+ $('viewTitle').textContent=state.active;
+ let list=state.books.filter(b=>state.active==='Všetky knihy'||b.shelf===state.active);
+ list.sort((a,b)=>state.sort==='title'?a.title.localeCompare(b.title,'sk'):b.year-a.year);
+ $('library').innerHTML=list.length?`<div class="shelf"><div class="books">${list.map((b,i)=>`<button class="book" data-id="${b.id}" style="background:linear-gradient(90deg,#0005,transparent 18%),${colors[i%colors.length]}"><strong>${esc(b.title)}</strong><small>${esc(b.author)}</small></button>`).join('')}</div><div class="wood"></div></div>`:'<div class="empty">Tento regál je zatiaľ prázdny. Pridaj doň svoju prvú knihu.</div>';
+ $('library').querySelectorAll('.book').forEach(b=>b.onclick=()=>showDetail(Number(b.dataset.id)));
+}
+function showDetail(id){let b=state.books.find(x=>x.id===id);if(!b)return;$('detailPanel').classList.remove('hidden');$('detail').innerHTML=`<div class="detail">${b.cover?`<img class="cover" src="${esc(b.cover)}" alt="Obálka knihy">`:'<div class="cover" style="height:160px;background:#684b32;display:grid;place-items:center;text-align:center;padding:10px">Obálka zatiaľ nie je dostupná</div>'}<div class="info"><h2>${esc(b.title)}</h2><p>Autor: ${esc(b.author)}</p><p>Prečítané v roku: ${b.year}</p><p>Polica: ${esc(b.shelf)}</p>${b.isbn?`<p>ISBN: ${esc(b.isbn)}</p>`:''}<button class="secondary" id="deleteBook">Odstrániť knihu</button></div></div>`;$('deleteBook').onclick=()=>{if(confirm('Naozaj odstrániť túto knihu?')){state.books=state.books.filter(x=>x.id!==id);$('detailPanel').classList.add('hidden');save()}}}
+$('closeDetail').onclick=()=>$('detailPanel').classList.add('hidden');
+$('sort').onchange=e=>{state.sort=e.target.value;render()};
+$('addShelf').onclick=()=>{let s=$('shelfName').value.trim();if(!s)return;if(state.shelves.includes(s)){alert('Taká polica už existuje.');return}state.shelves.push(s);state.active=s;$('shelfName').value='';save()};
+$('bookForm').onsubmit=async e=>{e.preventDefault();let b={id:Date.now(),title:$('title').value.trim(),author:$('author').value.trim(),year:Number($('year').value),isbn:$('isbn').value.trim(),shelf:$('bookShelf').value,cover:''};if(b.isbn){try{let r=await fetch('https://openlibrary.org/api/books?bibkeys=ISBN:'+encodeURIComponent(b.isbn)+'&format=json&jscmd=data');let d=await r.json();let item=d['ISBN:'+b.isbn];if(item?.cover?.large)b.cover=item.cover.large;else if(item?.cover?.medium)b.cover=item.cover.medium;if(item?.title)b.title=item.title;if(item?.authors?.[0]?.name)b.author=item.authors[0].name}catch(err){alert('Obálku sa nepodarilo načítať. Knihu pridám aj bez nej.')}}state.books.push(b);state.active=b.shelf;$('bookForm').reset();$('year').value=new Date().getFullYear();save()};
+render();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
